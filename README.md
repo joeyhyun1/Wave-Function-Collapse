@@ -9,13 +9,13 @@
 
 ** What was/were your starting tutorial(s)? **
 > &nbsp;
-><i>(answer here)</i>   
+><i>https://www.youtube.com/watch?v=IDKWtzTRX3Q</i>   
 > &nbsp;
 
 
 ** What did you do in your Research Phase? **
 > &nbsp;
-><i>(answer here)</i>   
+><i>during this research phase I followed the tutorial and did more research on how wave function collapse actually works and what it is.</i>   
 > &nbsp;
 
 
