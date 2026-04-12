@@ -6,6 +6,7 @@ public class Cell : MonoBehaviour
 {
     public bool collapsed;
     public Tile[] tileOptions;
+    public int gx, gy, gz;
 
     public void CreateCell(bool collapseState, Tile[] tiles)
     {

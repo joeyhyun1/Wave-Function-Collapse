@@ -1,68 +1,62 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using Unity.Mathematics;
 using UnityEngine;
 
 public class WaveFunction : MonoBehaviour
 {
-    public int dimensions;
-
     public Tile[] tileObjects;
-
-    public List<Cell> gridComponents;
-
     public Cell cellObj;
 
+    public int dimX = 16;
+    public int dimY = 8;
+    public int dimZ = 16;
+
+    private Cell[,,] gridComponents;
     private int iterations = 0;
 
     void Awake()
     {
-        gridComponents = new List<Cell>();
+        gridComponents = new Cell[dimX, dimY, dimZ];
         InitializeGrid();
+    }
+
+    void Start()
+    {
+        StartCoroutine(CheckEntropy());
     }
 
     void InitializeGrid()
     {
-        for (int y = 0; y < dimensions; y++)
+        for (int x = 0; x < dimX; x++)
+        for (int y = 0; y < dimY; y++)
+        for (int z = 0; z < dimZ; z++)
         {
-            for (int x = 0; x < dimensions; x++)
-            {
-                Cell newCell = Instantiate(cellObj, new Vector2(x, y), Quaternion.identity);
-                newCell.CreateCell(false, tileObjects);
-                gridComponents.Add(newCell);
-            }
+            Cell newCell = Instantiate(cellObj, new Vector3(x, y, z), Quaternion.identity);
+            newCell.CreateCell(false, tileObjects);
+            newCell.gx = x; newCell.gy = y; newCell.gz = z;
+            gridComponents[x, y, z] = newCell;
         }
-
-        StartCoroutine(CheckEntropy());
     }
 
     IEnumerator CheckEntropy()
     {
-        List<Cell> tempGrid = new List<Cell>(gridComponents);
+        List<Cell> tempGrid = new List<Cell>();
 
-        tempGrid.RemoveAll(c => c.collapsed);
-        
-        tempGrid.Sort((a, b) => { return a.tileOptions.Length - b.tileOptions.Length;});
+        for (int x = 0; x < dimX; x++)
+        for (int y = 0; y < dimY; y++)
+        for (int z = 0; z < dimZ; z++)
+            if (!gridComponents[x, y, z].collapsed)
+                tempGrid.Add(gridComponents[x, y, z]);
+
+        if (tempGrid.Count == 0) yield break;
+
+        tempGrid.Sort((a, b) => a.tileOptions.Length - b.tileOptions.Length);
 
         int arrLength = tempGrid[0].tileOptions.Length;
-
-        int stopIndex = default;
-
-        for (int i = 1; i < tempGrid.Count; i++)
-        {
-            if (tempGrid[i].tileOptions.Length > arrLength)
-            {
-                stopIndex = i;
-                break;
-            }
-        }
-
+        int stopIndex = tempGrid.FindIndex(c => c.tileOptions.Length > arrLength);
         if (stopIndex > 0)
-        {
             tempGrid.RemoveRange(stopIndex, tempGrid.Count - stopIndex);
-        }
 
         yield return new WaitForSeconds(0.01f);
 
@@ -71,142 +65,100 @@ public class WaveFunction : MonoBehaviour
 
     void CollapseCell(List<Cell> tempGrid)
     {
-        int randIndex = UnityEngine.Random.Range(0, tempGrid.Count);
-
+        int randIndex = Random.Range(0, tempGrid.Count);
         Cell cellToCollapse = tempGrid[randIndex];
 
         cellToCollapse.collapsed = true;
-        Tile selectedTile = cellToCollapse.tileOptions[UnityEngine.Random.Range(0, cellToCollapse.tileOptions.Length)];
+
+        Tile[] options = cellToCollapse.tileOptions;
+        float[] weights = new float[options.Length];
+        float totalWeight = 0f;
+
+        for (int i = 0; i < options.Length; i++)
+        {
+            weights[i] = GetWeight(options[i], cellToCollapse.gy);
+            totalWeight += weights[i];
+        }
+
+        Tile selectedTile = options[0];
+        float roll = Random.Range(0f, totalWeight);
+        float cumulative = 0f;
+        for (int i = 0; i < options.Length; i++)
+        {
+            cumulative += weights[i];
+            if (roll <= cumulative)
+            {
+                selectedTile = options[i];
+                break;
+            } }
+
         cellToCollapse.tileOptions = new Tile[] { selectedTile };
+        Instantiate(selectedTile, cellToCollapse.transform.position, Quaternion.identity);
 
-        Tile foundTile = cellToCollapse.tileOptions[0];
-        Instantiate(foundTile, cellToCollapse.transform.position, Quaternion.identity);
+        CheckValidity(cellToCollapse.gx, cellToCollapse.gy, cellToCollapse.gz);
 
-        UpdateGeneration();
-
-    }
-
-    void UpdateGeneration()
-    {
-        List<Cell> newGenerationCell = new List<Cell>(gridComponents);
-
-        for (int y = 0; y < dimensions; y++)
-        {
-            for (int x = 0; x < dimensions; x++)
-            {
-                var index = x + y * dimensions;
-                if (gridComponents[index].collapsed)
-                {
-                    Debug.Log("called");
-                    newGenerationCell[index] = gridComponents[index];
-                }
-                else
-                {
-                    List<Tile> options = new List<Tile>();
-                    foreach (Tile t in tileObjects)
-                    {
-                        options.Add(t);
-                    }
-
-                    //update above
-                    if (y > 0)
-                    {
-                        Cell up = gridComponents[x + (y - 1) * dimensions];
-                        List<Tile> validOptions = new List<Tile>();
-
-                        foreach (Tile possibleOptions in up.tileOptions)
-                        {
-                            var valOption = Array.FindIndex(tileObjects, obj => obj == possibleOptions);
-                            var valid = tileObjects[valOption].upNeighbours;
-
-                            validOptions = validOptions.Concat(valid).ToList();
-                        }
-
-                        CheckValidity(options, validOptions);
-                    }
-
-                    //update right
-                    if (x < dimensions - 1)
-                    {
-                        Cell right = gridComponents[x + 1 + y * dimensions];
-                        List<Tile> validOptions = new List<Tile>();
-
-                        foreach (Tile possibleOptions in right.tileOptions)
-                        {
-                            var valOption = Array.FindIndex(tileObjects, obj => obj == possibleOptions);
-                            var valid = tileObjects[valOption].leftNeighbours;
-
-                            validOptions = validOptions.Concat(valid).ToList();
-                        }
-
-                        CheckValidity(options, validOptions);
-                    }
-
-                    //look down
-                    if (y < dimensions - 1)
-                    {
-                        Cell down = gridComponents[x + (y + 1) * dimensions];
-                        List<Tile> validOptions = new List<Tile>();
-
-                        foreach (Tile possibleOptions in down.tileOptions)
-                        {
-                            var valOption = Array.FindIndex(tileObjects, obj => obj == possibleOptions);
-                            var valid = tileObjects[valOption].downNeighbours;
-
-                            validOptions = validOptions.Concat(valid).ToList();
-                        }
-
-                        CheckValidity(options, validOptions);
-                    }
-
-                    //look left
-                    if (x > 0)
-                    {
-                        Cell left = gridComponents[x - 1 + y * dimensions];
-                        List<Tile> validOptions = new List<Tile>();
-
-                        foreach (Tile possibleOptions in left.tileOptions)
-                        {
-                            var valOption = Array.FindIndex(tileObjects, obj => obj == possibleOptions);
-                            var valid = tileObjects[valOption].rightNeighbours;
-
-                            validOptions = validOptions.Concat(valid).ToList();
-                        }
-
-                        CheckValidity(options, validOptions);
-                    }
-
-                    Tile[] newTileList = new Tile[options.Count];
-
-                    for (int i = 0; i < options.Count; i++)
-                    {
-                        newTileList[i] = options[i];
-                    }
-
-                    newGenerationCell[index].RecreateCell(newTileList);
-                }
-            }
-        }
-
-        gridComponents = newGenerationCell;
         iterations++;
-
-        if(iterations < dimensions * dimensions)
-        {
+        if (iterations < dimX * dimY * dimZ)
             StartCoroutine(CheckEntropy());
-        }
-
     }
 
-    void CheckValidity(List<Tile> optionList, List<Tile> validOption)
+    float GetWeight(Tile tile, int y)
     {
-        for (int x = optionList.Count - 1; x >= 0; x--)
+        float t = (float)y / (dimY - 1);
+
+        switch (tile.blockType)
         {
-            var element = optionList[x];
-            if (!validOption.Contains(element))
-            {
-                optionList.RemoveAt(x);
-            }
+            case BlockType.Stone:
+                if (t < 0.25f) return 15f;           
+                if (t < 0.45f) return 0.8f;          
+                return 0.05f;                         
+
+            case BlockType.Grass:
+                return Mathf.Max(0.05f, 25f - Mathf.Abs(t - 0.35f) * 60f);
+
+            case BlockType.Water:
+                return Mathf.Max(0.05f, 5f - Mathf.Abs(t - 0.35f) * 60f);
+
+            case BlockType.Air:
+                if (t < 0.4f) return 0.05f;
+                return Mathf.Lerp(5f, 30f, (t - 0.4f) / 0.6f);
+
+            default:
+                return 1f;
         }
+    }
+
+    void CheckValidity(int x, int y, int z)
+    {
+        Cell current = gridComponents[x, y, z];
+
+        if (x > 0) FilterNeighbour(gridComponents[x - 1, y, z],
+            current.tileOptions.SelectMany(t => t.leftNeighbours).Distinct().ToArray());
+
+        if (x < dimX - 1) FilterNeighbour(gridComponents[x + 1, y, z],
+            current.tileOptions.SelectMany(t => t.rightNeighbours).Distinct().ToArray());
+
+        if (z > 0) FilterNeighbour(gridComponents[x, y, z - 1],
+            current.tileOptions.SelectMany(t => t.downNeighbours).Distinct().ToArray());
+
+        if (z < dimZ - 1) FilterNeighbour(gridComponents[x, y, z + 1],
+            current.tileOptions.SelectMany(t => t.upNeighbours).Distinct().ToArray());
+
+        if (y > 0) FilterNeighbour(gridComponents[x, y - 1, z],
+            current.tileOptions.SelectMany(t => t.belowNeighbours).Distinct().ToArray());
+
+        if (y < dimY - 1) FilterNeighbour(gridComponents[x, y + 1, z],
+            current.tileOptions.SelectMany(t => t.aboveNeighbours).Distinct().ToArray());
+    }
+
+    void FilterNeighbour(Cell neighbour, Tile[] allowedFromCurrent)
+    {
+        if (neighbour.collapsed) return;
+
+        var filtered = neighbour.tileOptions
+            .Where(opt => allowedFromCurrent.Contains(opt))
+            .ToArray();
+
+        neighbour.RecreateCell(filtered);
     }
 }
