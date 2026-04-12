@@ -20,16 +20,15 @@
 
 
 ** What did you do in your Creative Phase? **
-*** (leave blank during Research Phase) ***
 > &nbsp;
-><i>(answer here)</i>   
+><i>During the creative phase I implemented a 3d version of the WAve Function Collapse algorithm</i>   
 > &nbsp;
 
 
 ** Any assets used that you didn't create yourself?  (art, music, etc. Just tell us where you got it, link it here) **
 > &nbsp;
 ><ul>
-><li>(one link/listing per line)</li>
+><li>https://github.com/GarnetKane99/WaveFunctionCollapse (I used the tile assets for the 2D version of the algorithm)</li>
 ><li>(one link/listing per line)</li>
 ><li>(one link/listing per line)</li>
 ></ul>   
@@ -63,7 +62,7 @@ Did you get help from any additional online websites, videos, or tutorials?  (li
 
 What trouble did you have with this project?
 > &nbsp;
-><i>(answer here)</i>   
+><i></i>   
 > &nbsp;
 
 
